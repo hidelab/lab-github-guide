@@ -12,7 +12,7 @@ Start from the standard layout below and delete whatever folders your specific p
 * **Inputs are read-only; outputs are reproducible.** Nothing in `data/inputs/` is ever touched or edited by hand or code. Everything in `data/outputs/` must be completely reproducible from `data/inputs/` and `pipeline/` using standard Makefile targets.
 * **`web/` is the single deployment root.** Whatever gets deployed to the web host lives in `web/` (plus static crawler pages generated during deploy). If an asset isn't there, it doesn't get served.
 * **Standard commands live in the Makefile.** A new lab member should only need four commands to get moving: `make setup`, `make smoke`, `make test`, and `make build`.
-* **Decide public vs. private on day one.** If a repository contains licensed datasets, internal lab notes, or an unpublished manuscript, keep the working repo private. When it's time to publish, produce the public repository via an allowlist export script—never by toggling a private GitHub repo to public. Git history keeps deleted files forever.
+* **Decide public vs. private** If a repository contains licensed datasets, internal lab notes, or an unpublished manuscript, keep the working repo private. When it's time to publish, produce the public repository via an allowlist export script—never by toggling a private GitHub repo to public. Git history keeps deleted files forever.
 * **Quarantine secrets, licensed data, and large binaries.** Never commit credentials, licensed inputs, or files over 50 MB. Environment variables and API keys live in `.env` (gitignored). `.env.example` tracks required variable names with empty values. Large published artifacts go to Zenodo or object storage (Cloudflare R2 or AWS S3), and the README records the DOI or URL.
 
 ---

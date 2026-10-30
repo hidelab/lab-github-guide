@@ -4,6 +4,107 @@ These guidelines apply to any lab project that combines a data pipeline with a w
 
 Start from the standard layout below and delete whatever folders your specific project doesn't use. If an older repo already has `inputs/`, `outputs/`, and `build/` sitting at the root and working fine, leave it alone. Only adopt this layout when starting a new project.
 
+
+## Architecture Overview
+
+```mermaid
+flowchart TD
+    %% ========================================================
+    %% STYLE DEFINITIONS
+    %% ========================================================
+    classDef dataTier fill:#f0f9ff,stroke:#0284c7,stroke-width:2px,color:#0c4a6e;
+    classDef execTier fill:#f8fafc,stroke:#334155,stroke-width:2px,color:#0f172a;
+    classDef webTier fill:#ecfdf5,stroke:#059669,stroke-width:2px,color:#064e3b;
+    classDef opsTier fill:#fffbeb,stroke:#d97706,stroke-width:2px,color:#78350f;
+    classDef privTier fill:#fef2f2,stroke:#dc2626,stroke-width:2px,color:#7f1d1d;
+
+    %% ========================================================
+    %% 1. REPOSITORY DATA TIER
+    %% ========================================================
+    subgraph DataStorage["REPOSITORY DATA TIER (data/)"]
+        subgraph InStore["data/inputs/ (Strictly Immutable)"]
+            RawSrc["External Raw Datasets<br/><code>data/inputs/&lt;source&gt;/</code>"]:::dataTier
+            BenchTruth["Evaluation Ground Truth<br/><code>data/inputs/benchmarks/</code>"]:::dataTier
+        end
+
+        subgraph OutStore["data/outputs/ (Reproducible Artifacts)"]
+            ProdData["Processed Tables & Indexes<br/><code>data/outputs/&lt;tool&gt;_*.parquet</code>"]:::dataTier
+            EvalScores["Benchmark Scorecards<br/><code>data/outputs/benchmarks/</code>"]:::dataTier
+        end
+    end
+
+    %% ========================================================
+    %% 2. PIPELINE & EVALUATION ENGINE
+    %% ========================================================
+    subgraph Engine["EXECUTION ENGINE"]
+        Pipeline["pipeline/ (ETL)<br/>• normalize.py<br/>• stable_ids.py<br/>• export_web.py"]:::execTier
+        BenchCode["benchmarks/ (Scientific Validation)<br/>• run_eval.py<br/>• METHODOLOGY.md"]:::execTier
+        TestSuite["tests/ (Automated Quality Check)<br/>• Pytest suite<br/>• Schema & license audits"]:::execTier
+    end
+
+    %% ========================================================
+    %% 3. OPERATIONAL TOOLBOX
+    %% ========================================================
+    subgraph Ops["OPERATIONAL SCRIPTS & AUTOMATION"]
+        Hooks["scripts/hooks/<br/>(Pre-commit check)"]:::opsTier
+        Replay["scripts/replay/<br/>(Direct output patching)"]:::opsTier
+        Audits["scripts/audits/<br/>(Manual data sanity checks)"]:::opsTier
+        Uploader["scripts/upload_to_r2.sh<br/>(Remote sync etc)"]:::opsTier
+    end
+
+    %% ========================================================
+    %% 4. WEB SERVING TIER
+    %% ========================================================
+    subgraph ServingTier["SERVING & DEPLOYMENT TIER"]
+        StaticGen["CI <br/><code>scripts/generate_static_pages.py</code>"]:::webTier
+        WebDir["web/ (Production Deploy Root)<br/>• index.html <br/>• js/ & css/<br/>• static_pages/<br/>• sitemap.xml & robots.txt"]:::webTier
+        Host["GitHub Pages CDN<br/>(Public Web Portal)"]:::webTier
+    end
+
+    %% ========================================================
+    %% 5. GOVERNANCE & PRIVATE BOUNDARIES
+    %% ========================================================
+    subgraph Governance["DOCUMENTATION & GOVERNANCE"]
+        Docs["docs/<br/>• Architecture Specs<br/>• Deployment SOPs"]:::execTier
+        Cases["docs/case_studies/<br/>• User Walkthroughs<br/>• Standalone Notebooks"]:::execTier
+        Paper["paper/ (Private Repo Only)<br/>• manuscript<br/>• Figures & drafts"]:::privTier
+        Zenodo["External Storage / S3/Cloudfare/Zenodo<br/>(Large Datasets > 50MB)"]:::opsTier
+    end
+
+    %% ========================================================
+    %% EXPLICIT FLOW CONNECTIONS
+    %% ========================================================
+    
+    %% Pipeline Read/Write
+    RawSrc -->|"1. Reads raw data"| Pipeline
+    Pipeline -->|"2. Writes built tables"| ProdData
+
+    %% Benchmark Read/Write
+    BenchTruth -->|"Reads gold standard"| BenchCode
+    ProdData -->|"Reads predictions"| BenchCode
+    BenchCode -->|"Writes scorecards/CSV"| EvalScores
+
+    %% Operational Maintenance Links
+    Replay -->|"Patches outputs directly without rerun"| ProdData
+    Audits -.->|"Inspects data distribution (read-only)"| ProdData
+    Uploader -->|"Uploads large files (>50MB)"| Cloudfare/Zenodo/S3/Others
+    ProdData -.->|"Source for large upload"| Uploader
+
+    %% Quality & Parity Checks
+    TestSuite -.->|"Validates"| ProdData
+    Hooks -.->|"Blocks commit if JS/Python logic drifts"| WebDir
+
+    %% Web Serving Pipeline
+    ProdData -->|"Reads tables to build static HTML"| StaticGen
+    StaticGen -->|"Generates crawlable pages & sitemap"| WebDir
+    ProdData -->|"Bundled in app"| WebDir
+    WebDir -->|"Serves complete portal"| Host
+
+    %% Explanatory & Private Boundaries
+    Pipeline -.->|"Imported by (one-way)"| Cases
+    EvalScores -.->|"Cited in manuscript"| Paper
+```
+
 ---
 
 ## 1. Core Principles
@@ -167,104 +268,3 @@ Technically speaking, every file inside `pipeline/`, `benchmarks/`, and `scripts
 * **`scripts/` (e.g., `scripts/upload_to_r2.sh`):**  
   Operational and maintenance utilities run on demand by a human or CI job. Moves completed products from `data/outputs/` to external storage (Cloudflare R2, Zenodo). It never modifies biological data or computes evaluation metrics.  
   *Failure impact:* Core data remains intact but failure of operational task to update.
-
-
-## Architecture Overview
-
-```mermaid
-flowchart TD
-    %% ========================================================
-    %% STYLE DEFINITIONS
-    %% ========================================================
-    classDef dataTier fill:#f0f9ff,stroke:#0284c7,stroke-width:2px,color:#0c4a6e;
-    classDef execTier fill:#f8fafc,stroke:#334155,stroke-width:2px,color:#0f172a;
-    classDef webTier fill:#ecfdf5,stroke:#059669,stroke-width:2px,color:#064e3b;
-    classDef opsTier fill:#fffbeb,stroke:#d97706,stroke-width:2px,color:#78350f;
-    classDef privTier fill:#fef2f2,stroke:#dc2626,stroke-width:2px,color:#7f1d1d;
-
-    %% ========================================================
-    %% 1. REPOSITORY DATA TIER
-    %% ========================================================
-    subgraph DataStorage["REPOSITORY DATA TIER (data/)"]
-        subgraph InStore["data/inputs/ (Strictly Immutable)"]
-            RawSrc["External Raw Datasets<br/><code>data/inputs/&lt;source&gt;/</code>"]:::dataTier
-            BenchTruth["Evaluation Ground Truth<br/><code>data/inputs/benchmarks/</code>"]:::dataTier
-        end
-
-        subgraph OutStore["data/outputs/ (Reproducible Artifacts)"]
-            ProdData["Processed Tables & Indexes<br/><code>data/outputs/&lt;tool&gt;_*.parquet</code>"]:::dataTier
-            EvalScores["Benchmark Scorecards<br/><code>data/outputs/benchmarks/</code>"]:::dataTier
-        end
-    end
-
-    %% ========================================================
-    %% 2. PIPELINE & EVALUATION ENGINE
-    %% ========================================================
-    subgraph Engine["EXECUTION ENGINE"]
-        Pipeline["pipeline/ (ETL)<br/>• normalize.py<br/>• stable_ids.py<br/>• export_web.py"]:::execTier
-        BenchCode["benchmarks/ (Scientific Validation)<br/>• run_eval.py<br/>• METHODOLOGY.md"]:::execTier
-        TestSuite["tests/ (Automated Quality Check)<br/>• Pytest suite<br/>• Schema & license audits"]:::execTier
-    end
-
-    %% ========================================================
-    %% 3. OPERATIONAL TOOLBOX
-    %% ========================================================
-    subgraph Ops["OPERATIONAL SCRIPTS & AUTOMATION"]
-        Hooks["scripts/hooks/<br/>(Pre-commit check)"]:::opsTier
-        Replay["scripts/replay/<br/>(Direct output patching)"]:::opsTier
-        Audits["scripts/audits/<br/>(Manual data sanity checks)"]:::opsTier
-        Uploader["scripts/upload_to_r2.sh<br/>(Remote sync etc)"]:::opsTier
-    end
-
-    %% ========================================================
-    %% 4. WEB SERVING TIER
-    %% ========================================================
-    subgraph ServingTier["SERVING & DEPLOYMENT TIER"]
-        StaticGen["CI <br/><code>scripts/generate_static_pages.py</code>"]:::webTier
-        WebDir["web/ (Production Deploy Root)<br/>• index.html <br/>• js/ & css/<br/>• static_pages/<br/>• sitemap.xml & robots.txt"]:::webTier
-        Host["GitHub Pages CDN<br/>(Public Web Portal)"]:::webTier
-    end
-
-    %% ========================================================
-    %% 5. GOVERNANCE & PRIVATE BOUNDARIES
-    %% ========================================================
-    subgraph Governance["DOCUMENTATION & GOVERNANCE"]
-        Docs["docs/<br/>• Architecture Specs<br/>• Deployment SOPs"]:::execTier
-        Cases["docs/case_studies/<br/>• User Walkthroughs<br/>• Standalone Notebooks"]:::execTier
-        Paper["paper/ (Private Repo Only)<br/>• manuscript<br/>• Figures & drafts"]:::privTier
-        Zenodo["External Storage / S3/Cloudfare/Zenodo<br/>(Large Datasets > 50MB)"]:::opsTier
-    end
-
-    %% ========================================================
-    %% EXPLICIT FLOW CONNECTIONS
-    %% ========================================================
-    
-    %% Pipeline Read/Write
-    RawSrc -->|"1. Reads raw data"| Pipeline
-    Pipeline -->|"2. Writes built tables"| ProdData
-
-    %% Benchmark Read/Write
-    BenchTruth -->|"Reads gold standard"| BenchCode
-    ProdData -->|"Reads predictions"| BenchCode
-    BenchCode -->|"Writes scorecards/CSV"| EvalScores
-
-    %% Operational Maintenance Links
-    Replay -->|"Patches outputs directly without rerun"| ProdData
-    Audits -.->|"Inspects data distribution (read-only)"| ProdData
-    Uploader -->|"Uploads large files (>50MB)"| Cloudfare/Zenodo/S3/Others
-    ProdData -.->|"Source for large upload"| Uploader
-
-    %% Quality & Parity Checks
-    TestSuite -.->|"Validates"| ProdData
-    Hooks -.->|"Blocks commit if JS/Python logic drifts"| WebDir
-
-    %% Web Serving Pipeline
-    ProdData -->|"Reads tables to build static HTML"| StaticGen
-    StaticGen -->|"Generates crawlable pages & sitemap"| WebDir
-    ProdData -->|"Bundled in app"| WebDir
-    WebDir -->|"Serves complete portal"| Host
-
-    %% Explanatory & Private Boundaries
-    Pipeline -.->|"Imported by (one-way)"| Cases
-    EvalScores -.->|"Cited in manuscript"| Paper
-```

@@ -155,7 +155,7 @@ Start from the standard layout below and delete whatever folders your specific p
 ## 7. Clarification
 Technically speaking, every file inside pipeline/, benchmarks/, and scripts/ is executable Python, Bash, or R code.   However, they are kept in separate folders because they have completely different lifecycles, inputs/outputs, and failure impacts. To further explain by example:
 
-In pipeline/ (pipeline/normalize.py):Reads raw DrugBank or WWAD tables, strips bad IDs, computes edge weights, and outputs syndex_interactions.parquet. If this script fails, the web tool cannot display interactions.
-In benchmarks/ (benchmarks/run_eval.py):Takes the processed data, compares its top-100 predicted interactions against a validated gold-standard set from literature, calculates precision/recall/ROC curves, and appends the metrics to results_history.csv. The web tool never needs this to run; only paper and scientific validation do.
-In scripts/ (scripts/upload_to_r2.sh):Takes the finished .parquet file from data/outputs/ and uploads it to an external Cloudflare R2 bucket or Zenodo. It doesn't transform biology or calculate metrics.
+1. In pipeline/ (pipeline/normalize.py):Reads raw DrugBank or WWAD tables, strips bad IDs, computes edge weights, and outputs syndex_interactions.parquet. If this script fails, the web tool cannot display interactions.
+2. In benchmarks/ (benchmarks/run_eval.py):Takes the processed data, compares its top-100 predicted interactions against a validated gold-standard set from literature, calculates precision/recall/ROC curves, and appends the metrics to results_history.csv. The web tool never needs this to run; only paper and scientific validation do.
+3. In scripts/ (scripts/upload_to_r2.sh):Takes the finished .parquet file from data/outputs/ and uploads it to an external Cloudflare R2 bucket or Zenodo. It doesn't transform biology or calculate metrics.
 

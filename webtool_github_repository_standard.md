@@ -152,10 +152,18 @@ Start from the standard layout below and delete whatever folders your specific p
 2. Build the public repository by exporting allowlisted paths to an orphan branch or dedicated public remote.
 3. Keep `paper/` and `docs/internal/` completely off the public allowlist.
 
-## 7. Clarification
-Technically speaking, every file inside pipeline/, benchmarks/, and scripts/ is executable Python, Bash, or R code.   However, they are kept in separate folders because they have completely different lifecycles, inputs/outputs, and failure impacts. To further explain by example:
+## 7. Clarification: `pipeline/` vs. `benchmarks/` vs. `scripts/`
 
-1. In pipeline/ (pipeline/normalize.py):Reads raw DrugBank or WWAD tables, strips bad IDs, computes edge weights, and outputs syndex_interactions.parquet. If this script fails, the web tool cannot display interactions.
-2. In benchmarks/ (benchmarks/run_eval.py):Takes the processed data, compares its top-100 predicted interactions against a validated gold-standard set from literature, calculates precision/recall/ROC curves, and appends the metrics to results_history.csv. The web tool never needs this to run; only paper and scientific validation do.
-3. In scripts/ (scripts/upload_to_r2.sh):Takes the finished .parquet file from data/outputs/ and uploads it to an external Cloudflare R2 bucket or Zenodo. It doesn't transform biology or calculate metrics.
+Technically speaking, every file inside `pipeline/`, `benchmarks/`, and `scripts/` is executable Python, Bash, or R code. However, they are separated because they have fundamentally different lifecycles, data contracts, and failure modes:
 
+* **`pipeline/` (e.g., `pipeline/normalize.py`):**  
+  Runs during automated builds (`make build`, `make smoke`). Reads raw inputs (`data/inputs/`), transforms features, and writes production lookup artifacts (`data/outputs/syndex_interactions.parquet`).  
+  *Failure impact:* The web application has no data or serves corrupted tables.
+
+* **`benchmarks/` (e.g., `benchmarks/run_eval.py`):**  
+  Runs during scientific validation. Reads ground-truth gold standards (`data/inputs/benchmarks/`), evaluates predictions from `data/outputs/`, calculates metrics (AUROC, AUPRC, top-100 precision), and outputs results to `data/outputs/benchmarks/results.csv`.  
+  *Failure impact:* The web tool works fine, this is for the manuscript.
+
+* **`scripts/` (e.g., `scripts/upload_to_r2.sh`):**  
+  Operational and maintenance utilities run on demand by a human or CI job. Moves completed products from `data/outputs/` to external storage (Cloudflare R2, Zenodo). It never modifies biological data or computes evaluation metrics.  
+  *Failure impact:* Core data remains intact but failure of operational task to update.
